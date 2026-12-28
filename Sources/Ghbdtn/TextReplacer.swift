@@ -37,10 +37,8 @@ final class TextReplacer {
             usleep(1000)
         }
 
-        let effectiveClipboardFallback = useClipboardFallback || isElectronFrontmostApp()
-
-        // 2. Insert replacement text
-        if effectiveClipboardFallback {
+        // 2. Insert replacement text (direct CGEvent Unicode by default, clipboard only if explicitly enabled)
+        if useClipboardFallback {
             pasteViaClipboardWithRestore(replacement + (trailingUnicode ?? ""), source: source)
         } else {
             postUnicodeString(replacement, source: source)
@@ -137,7 +135,7 @@ final class TextReplacer {
         }
     }
 
-    private func isElectronFrontmostApp() -> Bool {
+    func isElectronFrontmostApp() -> Bool {
         guard let bid = NSWorkspace.shared.frontmostApplication?.bundleIdentifier else { return false }
         let electronIDs: Set<String> = [
             "com.google.antigravity",

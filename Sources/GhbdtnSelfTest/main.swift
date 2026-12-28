@@ -71,6 +71,8 @@ do {
     check(d.evaluate(word: "dsit", currentLayout: .english) == .switchTo(target: .russian, converted: "выше"), "dsit -> выше")
     check(d.evaluate(word: "cgtwbfkmyj", currentLayout: .english) == .switchTo(target: .russian, converted: "специально"), "cgtwbfkmyj -> специально")
     check(d.evaluate(word: ",el-nj", currentLayout: .english) == .switchTo(target: .russian, converted: "буд-то"), ",el-nj -> буд-то")
+    check(d.evaluate(word: "dsltktyyjuj", currentLayout: .english) == .switchTo(target: .russian, converted: "выделенного"), "dsltktyyjuj -> выделенного")
+    check(d.evaluate(word: "jgiy", currentLayout: .english) == .switchTo(target: .russian, converted: "опшн"), "jgiy -> опшн")
 
     // Valid mixed sentence must NOT flip back to gibberish when Option is pressed
     let validMixed = "проверка работы hello как дела вроде работает perfect"

@@ -56,7 +56,7 @@ public final class LanguageDetector: Sendable {
         "fx", "gx", "hx", "jx", "kx", "lx", "mx", "nx", "px", "rx", "sx", "tx", "wx", "vf", "vb", "zf",
         "zb", "qf", "qb", "wf", "wb", "pf", "pb", "kf", "kb", "jf", "jb", "hf", "hb", "gf", "gb", "df",
         "sf", "cf", "tf", "yf", "uf", "rf", "nf", "mf", "gt", "wb", "fk", "km", "cg", "tw", "bf", "yt",
-        "jn", "lj", "bp", "rj", "xt", "ds"
+        "jn", "lj", "bp", "rj", "xt", "ds", "jg", "iy", "tk", "kt", "yy", "ju"
     ]
 
     // Sequences that strongly indicate English typed on ЙЦУКЕН
@@ -331,6 +331,9 @@ public final class LanguageDetector: Sendable {
             // Specific strong Russian-on-QWERTY patterns
             let badBigrams = countBigrams(in: origLower, from: Self.enImpossibleForEnglishBigrams)
             if badBigrams >= 2 && convHasRuVowel {
+                return true
+            }
+            if (origLower.hasPrefix("jg") || origLower.hasSuffix("iy")) && convHasRuVowel {
                 return true
             }
             if origLower.count >= 4 && badBigrams >= 1 && !origHasEnVowel && convHasRuVowel {

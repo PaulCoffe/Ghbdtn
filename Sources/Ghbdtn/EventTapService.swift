@@ -498,8 +498,8 @@ final class EventTapService {
             return
         }
 
-        // 6. Fallback for Electron/non-AX apps if clipboard fallback is enabled
-        if settings.safeClipboardFallback {
+        // 6. Fallback for Electron/non-AX apps where selection isn't exposed via Accessibility
+        if settings.safeClipboardFallback || replacer.isElectronFrontmostApp() {
             replacer.copyConvertPasteSelection(variant: settings.russianVariant) { [self] text in
                 self.detector.smartConvertPhrase(text, variant: settings.russianVariant, exceptions: exceptions)
             } completion: { _ in }
