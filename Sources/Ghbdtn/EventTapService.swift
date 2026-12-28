@@ -88,8 +88,24 @@ final class EventTapService {
         CGEvent.tapEnable(tap: tap, enable: true)
 
         isRunning = true
+        diagLog("EventTap started. AXIsProcessTrusted=\(AXIsProcessTrusted())")
         onStatusChanged?(true)
         return true
+    }
+
+    private func diagLog(_ msg: String) {
+        let logURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Ghbdtn.log")
+        let line = "[\(ISO8601DateFormatter().string(from: Date()))] \(msg)\n"
+        if let data = line.data(using: .utf8) {
+            if FileManager.default.fileExists(atPath: logURL.path),
+               let fh = try? FileHandle(forWritingTo: logURL) {
+                fh.seekToEndOfFile()
+                fh.write(data)
+                try? fh.close()
+            } else {
+                try? data.write(to: logURL)
+            }
+        }
     }
 
     func stop() {
@@ -334,6 +350,7 @@ final class EventTapService {
         )
 
         if triggered {
+            diagLog("Manual hotkey triggered (frontmost=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "unknown"), lineLen=\(recentLineBuffer.count))")
             DispatchQueue.main.async { [weak self] in
                 self?.triggerManualHotkey()
             }

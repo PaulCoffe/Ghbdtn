@@ -19,13 +19,19 @@ final class TextReplacer {
     ) {
         guard let source = CGEventSource(stateID: .hidSystemState) else { return }
 
-        // 1. Delete original characters
+        // 1. Delete original characters (small delay prevents Electron/Chromium from dropping backspaces)
         for _ in 0..<deleteCount {
             postKey(keyCode: CGKeyCode(kVK_Delete), flags: [], source: source)
+            usleep(1500)
+        }
+        if deleteCount > 0 {
+            usleep(3000)
         }
 
+        let effectiveClipboardFallback = useClipboardFallback || isElectronFrontmostApp()
+
         // 2. Insert replacement text
-        if useClipboardFallback {
+        if effectiveClipboardFallback {
             pasteViaClipboardWithRestore(replacement + (trailingUnicode ?? ""), source: source)
         } else {
             postUnicodeString(replacement, source: source)
@@ -125,6 +131,19 @@ final class TextReplacer {
                 completion(targetLayout)
             }
         }
+    }
+
+    private func isElectronFrontmostApp() -> Bool {
+        guard let bid = NSWorkspace.shared.frontmostApplication?.bundleIdentifier else { return false }
+        let electronIDs: Set<String> = [
+            "com.google.antigravity",
+            "com.microsoft.VSCode",
+            "com.todesktop.230313mzl4w4u92",
+            "md.obsidian",
+            "com.tinyspeck.slackmacgap",
+            "com.hnc.Discord"
+        ]
+        return electronIDs.contains(bid)
     }
 
     private func postKey(keyCode: CGKeyCode, flags: CGEventFlags, source: CGEventSource) {
