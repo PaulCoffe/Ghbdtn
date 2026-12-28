@@ -40,6 +40,8 @@ final class AppState: ObservableObject {
 
     func startMonitoring() {
         isAccessibilityTrusted = AXIsProcessTrusted()
+        let listenTrusted = CGPreflightListenEventAccess()
+        diagLog("startMonitoring: AXIsProcessTrusted=\(isAccessibilityTrusted), CGPreflightListenEventAccess=\(listenTrusted)")
         if isAccessibilityTrusted {
             isTapActive = eventTapService.start()
         } else {
@@ -47,9 +49,25 @@ final class AppState: ObservableObject {
         }
     }
 
+    private func diagLog(_ msg: String) {
+        let logURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Ghbdtn.log")
+        let line = "[\(ISO8601DateFormatter().string(from: Date()))] \(msg)\n"
+        if let data = line.data(using: .utf8) {
+            if FileManager.default.fileExists(atPath: logURL.path),
+               let fh = try? FileHandle(forWritingTo: logURL) {
+                fh.seekToEndOfFile()
+                fh.write(data)
+                try? fh.close()
+            } else {
+                try? data.write(to: logURL)
+            }
+        }
+    }
+
     func requestAccessibilityPermission() {
         let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(opts)
+        _ = CGRequestListenEventAccess()
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
         }

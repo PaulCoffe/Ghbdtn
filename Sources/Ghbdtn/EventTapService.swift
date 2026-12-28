@@ -77,6 +77,7 @@ final class EventTapService {
             userInfo: refcon
         ) else {
             isRunning = false
+            diagLog("CGEvent.tapCreate returned nil! AXIsProcessTrusted=\(AXIsProcessTrusted())")
             onStatusChanged?(false)
             return false
         }
