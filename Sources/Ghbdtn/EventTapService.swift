@@ -293,7 +293,8 @@ final class EventTapService {
                 }
 
                 if settings.autoSwitchEnabled && !isFrontmostAppExcluded() {
-                    if let decision = evaluateAndApplyAutoSwitch(word: word, trailing: trailing), decision {
+                    let preservedFlags = flags.intersection([.maskShift])
+                    if let decision = evaluateAndApplyAutoSwitch(word: word, trailing: trailing, trailingFlags: preservedFlags), decision {
                         if isReturn {
                             recentLineBuffer = ""
                         }
@@ -358,7 +359,7 @@ final class EventTapService {
         }
     }
 
-    private func evaluateAndApplyAutoSwitch(word: String, trailing: String) -> Bool? {
+    private func evaluateAndApplyAutoSwitch(word: String, trailing: String, trailingFlags: CGEventFlags = []) -> Bool? {
         let settings = rulesStore.data.settings
         let bid = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "unknown"
         let detectedSource = LayoutMapper.detectLikelySourceLayout(word)
@@ -400,6 +401,7 @@ final class EventTapService {
             deleteCount: word.count,
             with: converted,
             trailingUnicode: trailing,
+            trailingKeyFlags: trailingFlags,
             targetLayout: target,
             russianVariant: settings.russianVariant,
             useClipboardFallback: settings.safeClipboardFallback

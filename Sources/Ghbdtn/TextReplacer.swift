@@ -13,6 +13,7 @@ final class TextReplacer {
         deleteCount: Int,
         with replacement: String,
         trailingUnicode: String? = nil,
+        trailingKeyFlags: CGEventFlags = [],
         targetLayout: KeyboardLayoutType,
         russianVariant: RussianLayoutVariant,
         useClipboardFallback: Bool
@@ -44,9 +45,9 @@ final class TextReplacer {
             postUnicodeString(replacement, source: source)
             if let trailing = trailingUnicode {
                 if trailing == "\n" {
-                    postKey(keyCode: CGKeyCode(kVK_Return), flags: [], source: source)
+                    postKey(keyCode: CGKeyCode(kVK_Return), flags: trailingKeyFlags, source: source)
                 } else if trailing == "\t" {
-                    postKey(keyCode: CGKeyCode(kVK_Tab), flags: [], source: source)
+                    postKey(keyCode: CGKeyCode(kVK_Tab), flags: trailingKeyFlags, source: source)
                 } else {
                     postUnicodeString(trailing, source: source)
                 }

@@ -76,6 +76,17 @@ do {
     check(d.evaluate(word: "yfv", currentLayout: .english) == .switchTo(target: .russian, converted: "нам"), "yfv -> нам")
     check(d.evaluate(word: "kjrfkmyfz", currentLayout: .english) == .switchTo(target: .russian, converted: "локальная"), "kjrfkmyfz -> локальная")
 
+    // Log regressions: missed EN->RU words must switch, valid RU words must NEVER switch!
+    check(d.evaluate(word: "bpexb", currentLayout: .english) == .switchTo(target: .russian, converted: "изучи"), "bpexb -> изучи")
+    check(d.evaluate(word: "ajhvs", currentLayout: .english) == .switchTo(target: .russian, converted: "формы"), "ajhvs -> формы")
+    check(d.evaluate(word: "afqkjv", currentLayout: .english) == .switchTo(target: .russian, converted: "файлом"), "afqkjv -> файлом")
+    check(d.evaluate(word: "eukfvb", currentLayout: .english) == .switchTo(target: .russian, converted: "углами"), "eukfvb -> углами")
+    check(d.evaluate(word: "jy", currentLayout: .english) == .switchTo(target: .russian, converted: "он"), "jy -> он")
+
+    for validRu in ["связано", "данные", "внимательно", "кнопки", "форм", "отдельным", "потаенными", "побудь", "тестировщиком", "общался", "нормально", "корректных"] {
+        check(d.evaluate(word: validRu, currentLayout: .russian) == .none, "Valid Russian '\(validRu)' must NOT switch")
+    }
+
     // Valid mixed sentence must NOT flip back to gibberish when Option is pressed
     let validMixed = "проверка работы hello как дела вроде работает perfect"
     let (unchanged, _) = d.smartConvertPhrase(validMixed)
