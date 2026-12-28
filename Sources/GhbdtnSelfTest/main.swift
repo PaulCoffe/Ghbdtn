@@ -65,6 +65,17 @@ do {
         "Mixed sentence smart conversion (got: \(mixedOut))"
     )
     check(mixedTarget == .russian, "Mixed sentence target == .russian")
+
+    // Regression tests from live user session
+    check(d.evaluate(word: "yt", currentLayout: .english) == .switchTo(target: .russian, converted: "не"), "yt -> не")
+    check(d.evaluate(word: "dsit", currentLayout: .english) == .switchTo(target: .russian, converted: "выше"), "dsit -> выше")
+    check(d.evaluate(word: "cgtwbfkmyj", currentLayout: .english) == .switchTo(target: .russian, converted: "специально"), "cgtwbfkmyj -> специально")
+    check(d.evaluate(word: ",el-nj", currentLayout: .english) == .switchTo(target: .russian, converted: "буд-то"), ",el-nj -> буд-то")
+
+    // Valid mixed sentence must NOT flip back to gibberish when Option is pressed
+    let validMixed = "проверка работы hello как дела вроде работает perfect"
+    let (unchanged, _) = d.smartConvertPhrase(validMixed)
+    check(unchanged == validMixed, "Valid mixed sentence must not be inverted (got: \(unchanged))")
 }
 
 // 4. HotkeyTapTracker 1x / 2x / 3x + combo filter

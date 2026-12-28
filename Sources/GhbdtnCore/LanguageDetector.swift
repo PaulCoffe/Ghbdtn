@@ -42,6 +42,8 @@ public final class LanguageDetector: Sendable {
         "время", "место", "слово", "текст", "файл", "папка", "сайт", "код", "программа", "работа", "проект",
         "задача", "список", "номер", "деньги", "рублей", "цена", "вопрос", "ответ", "письмо", "чат", "бот",
         "все", "всё", "еще", "ещё", "уже", "тоже", "даже", "только", "лишь", "один", "два", "три", "раз",
+        "не", "на", "по", "за", "от", "до", "из", "ко", "то", "же", "бы", "ли", "ни", "ну",
+        "выше", "ниже", "будто", "специально", "работает", "проверка", "работы", "вроде", "просто",
         "тест", "пример", "кнопка", "окно", "экран", "клавиша", "раскладка", "язык", "буфер", "обмена",
         "точно", "конечно", "наверное", "кажется", "понятно", "ясно", "ладно", "договорились", "удачи",
         "добрый", "день", "утро", "вечер", "ночь", "друг", "коллега", "человек", "люди", "дом", "город"
@@ -53,7 +55,8 @@ public final class LanguageDetector: Sendable {
         "dj", "sj", "hj", "gj", "bj", "mj", "cj", "vj", "zx", "xq", "qz", "jq", "qj", "vx", "bx", "dx",
         "fx", "gx", "hx", "jx", "kx", "lx", "mx", "nx", "px", "rx", "sx", "tx", "wx", "vf", "vb", "zf",
         "zb", "qf", "qb", "wf", "wb", "pf", "pb", "kf", "kb", "jf", "jb", "hf", "hb", "gf", "gb", "df",
-        "sf", "cf", "tf", "yf", "uf", "rf", "nf", "mf"
+        "sf", "cf", "tf", "yf", "uf", "rf", "nf", "mf", "gt", "wb", "fk", "km", "cg", "tw", "bf", "yt",
+        "jn", "lj", "bp", "rj", "xt", "ds"
     ]
 
     // Sequences that strongly indicate English typed on ЙЦУКЕН
@@ -193,9 +196,9 @@ public final class LanguageDetector: Sendable {
             }
         }
 
-        // If nothing switched in Pass 1/2, fall back to direct conversion
+        // If nothing switched in Pass 1/2 in a multi-word phrase, never break valid words
         if switchedTargets.isEmpty {
-            return LayoutMapper.convert(text, variant: variant)
+            return (text, LayoutMapper.detectLikelySourceLayout(text))
         }
 
         let result = convertedSegments.joined()
@@ -312,7 +315,13 @@ public final class LanguageDetector: Sendable {
             }
 
             let origHasEnVowel = hasVowel(origLower, vowels: Self.englishVowels)
+            let origHasCoreEnVowel = hasVowel(origLower, vowels: ["a", "e", "i", "o", "u"])
             let convHasRuVowel = hasVowel(convLower, vowels: Self.russianVowels)
+
+            // 5+ char word with no core English vowels (a,e,i,o,u) e.g. "cgtwbfkmyj" (специально)
+            if origLower.count >= 5 && !origHasCoreEnVowel && convHasRuVowel {
+                return true
+            }
 
             // No English vowels in 3+ letter word, while converted Russian has vowels (e.g. "ghbdtn", "rfr", "xnj")
             if origLower.count >= 3 && !origHasEnVowel && convHasRuVowel {

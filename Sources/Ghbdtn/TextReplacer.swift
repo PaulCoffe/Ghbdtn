@@ -19,13 +19,22 @@ final class TextReplacer {
     ) {
         guard let source = CGEventSource(stateID: .hidSystemState) else { return }
 
-        // 1. Delete original characters (small delay prevents Electron/Chromium from dropping backspaces)
+        // 0. Switch system input source immediately so user's next keystrokes arrive in target layout
+        if Thread.isMainThread {
+            InputSourceManager.shared.selectLayout(targetLayout, preferredRussian: russianVariant)
+        } else {
+            DispatchQueue.main.async {
+                InputSourceManager.shared.selectLayout(targetLayout, preferredRussian: russianVariant)
+            }
+        }
+
+        // 1. Delete original characters (tiny delay prevents Electron/Chromium from dropping backspaces)
         for _ in 0..<deleteCount {
             postKey(keyCode: CGKeyCode(kVK_Delete), flags: [], source: source)
-            usleep(1500)
+            usleep(400)
         }
         if deleteCount > 0 {
-            usleep(3000)
+            usleep(1000)
         }
 
         let effectiveClipboardFallback = useClipboardFallback || isElectronFrontmostApp()
@@ -44,11 +53,6 @@ final class TextReplacer {
                     postUnicodeString(trailing, source: source)
                 }
             }
-        }
-
-        // 3. Switch system input source
-        DispatchQueue.main.async {
-            InputSourceManager.shared.selectLayout(targetLayout, preferredRussian: russianVariant)
         }
     }
 
