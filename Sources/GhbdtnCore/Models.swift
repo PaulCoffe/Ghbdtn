@@ -72,6 +72,7 @@ public struct GhbdtnSettings: Codable, Equatable, Sendable {
     public var russianVariant: RussianLayoutVariant
     public var excludedBundleIDs: [String]
     public var launchAtLogin: Bool
+    public var debugWordLogging: Bool
 
     public static let defaultExcludedBundleIDs: [String] = [
         "com.apple.Terminal",
@@ -89,7 +90,8 @@ public struct GhbdtnSettings: Codable, Equatable, Sendable {
         safeClipboardFallback: Bool = false,
         russianVariant: RussianLayoutVariant = .russianWin,
         excludedBundleIDs: [String] = GhbdtnSettings.defaultExcludedBundleIDs,
-        launchAtLogin: Bool = false
+        launchAtLogin: Bool = false,
+        debugWordLogging: Bool = true
     ) {
         self.autoSwitchEnabled = autoSwitchEnabled
         self.hotkey = hotkey
@@ -98,6 +100,7 @@ public struct GhbdtnSettings: Codable, Equatable, Sendable {
         self.russianVariant = russianVariant
         self.excludedBundleIDs = excludedBundleIDs
         self.launchAtLogin = launchAtLogin
+        self.debugWordLogging = debugWordLogging
     }
 }
 

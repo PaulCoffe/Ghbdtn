@@ -65,6 +65,9 @@ struct SettingsAndGuideView: View {
                 Toggle("Безопасный режим через буфер обмена (для Electron)", isOn: $state.settings.safeClipboardFallback)
                     .onChange(of: state.settings.safeClipboardFallback) { state.saveSettings() }
 
+                Toggle("Бета-лог слов (~/Library/Logs/Ghbdtn.log, без паролей)", isOn: $state.settings.debugWordLogging)
+                    .onChange(of: state.settings.debugWordLogging) { state.saveSettings() }
+
                 HStack {
                     Text("Окно отмены после автозамены: \(String(format: "%.1f", state.settings.undoWindowSeconds)) сек")
                     Slider(value: $state.settings.undoWindowSeconds, in: 1.0...6.0, step: 0.5)

@@ -360,6 +360,7 @@ final class EventTapService {
 
     private func evaluateAndApplyAutoSwitch(word: String, trailing: String) -> Bool? {
         let settings = rulesStore.data.settings
+        let bid = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "unknown"
         let detectedSource = LayoutMapper.detectLikelySourceLayout(word)
         let decision = detector.evaluate(
             word: word,
@@ -369,7 +370,14 @@ final class EventTapService {
         )
 
         guard case let .switchTo(target, converted) = decision else {
+            if settings.debugWordLogging && word.count >= 2 {
+                diagLog("AUTO_KEEP [\(bid)] \"\(word)\"")
+            }
             return false
+        }
+
+        if settings.debugWordLogging {
+            diagLog("AUTO_SWITCH [\(bid)] \"\(word)\" -> \"\(converted)\"")
         }
 
         lastAutoSwitch = LastAutoSwitch(
@@ -403,12 +411,16 @@ final class EventTapService {
     func triggerManualHotkey() {
         let settings = rulesStore.data.settings
         let exceptions = rulesStore.allExceptionsSet()
+        let bid = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "unknown"
 
         // 1. Check 3-second undo window after auto-switch
         if let last = lastAutoSwitch,
            Date().timeIntervalSince(last.timestamp) <= settings.undoWindowSeconds {
             lastAutoSwitch = nil
             rulesStore.addException(last.originalWord, autoLearned: true)
+            if settings.debugWordLogging {
+                diagLog("AUTO_UNDO [\(bid)] \"\(last.convertedWord)\" -> \"\(last.originalWord)\" (learned)")
+            }
 
             let deleteLen = last.convertedWord.count + last.trailingChar.count
             replacer.replaceWord(
@@ -431,6 +443,9 @@ final class EventTapService {
                 variant: settings.russianVariant,
                 exceptions: exceptions
             )
+            if settings.debugWordLogging {
+                diagLog("MANUAL_SELECTION [\(bid)] \"\(selected)\" -> \"\(converted)\"")
+            }
             replacer.replaceSelection(
                 convertedText: converted,
                 targetLayout: target,
@@ -450,6 +465,9 @@ final class EventTapService {
                 exceptions: exceptions
             )
             if converted != line {
+                if settings.debugWordLogging {
+                    diagLog("MANUAL_LINE [\(bid)] \"\(line)\" -> \"\(converted)\"")
+                }
                 recentLineBuffer = converted
                 currentWordBuffer = ""
                 lastCommittedWord = ""

@@ -4,4 +4,6 @@
 *.xcodeproj
 *.xcworkspace
 Ghbdtn.app/
+*.dmg
+*.log
 DerivedData/

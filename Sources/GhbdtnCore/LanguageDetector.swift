@@ -44,6 +44,7 @@ public final class LanguageDetector: Sendable {
         "все", "всё", "еще", "ещё", "уже", "тоже", "даже", "только", "лишь", "один", "два", "три", "раз",
         "не", "на", "по", "за", "от", "до", "из", "ко", "то", "же", "бы", "ли", "ни", "ну",
         "выше", "ниже", "будто", "специально", "работает", "проверка", "работы", "вроде", "просто",
+        "туда", "сюда", "нам", "нас", "вам", "вас", "бета",
         "тест", "пример", "кнопка", "окно", "экран", "клавиша", "раскладка", "язык", "буфер", "обмена",
         "точно", "конечно", "наверное", "кажется", "понятно", "ясно", "ладно", "договорились", "удачи",
         "добрый", "день", "утро", "вечер", "ночь", "друг", "коллега", "человек", "люди", "дом", "город"
@@ -321,6 +322,14 @@ public final class LanguageDetector: Sendable {
             // 5+ char word with no core English vowels (a,e,i,o,u) e.g. "cgtwbfkmyj" (специально)
             if origLower.count >= 5 && !origHasCoreEnVowel && convHasRuVowel {
                 return true
+            }
+
+            // 3+ char word with no core English vowels (a,e,i,o,u) and at least 1 bad bigram (e.g. "yfv" -> "нам")
+            if origLower.count >= 3 && !origHasCoreEnVowel && convHasRuVowel {
+                let bad = countBigrams(in: origLower, from: Self.enImpossibleForEnglishBigrams)
+                if bad >= 1 {
+                    return true
+                }
             }
 
             // No English vowels in 3+ letter word, while converted Russian has vowels (e.g. "ghbdtn", "rfr", "xnj")
