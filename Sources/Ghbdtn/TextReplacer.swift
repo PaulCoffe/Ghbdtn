@@ -87,6 +87,7 @@ final class TextReplacer {
     /// Fallback for apps that don't expose AXSelectedText: Cmd+C -> convert -> Cmd+V -> restore clipboard.
     func copyConvertPasteSelection(
         variant: RussianLayoutVariant,
+        converter: @escaping (String) -> (converted: String, targetLayout: KeyboardLayoutType),
         completion: @escaping (KeyboardLayoutType?) -> Void
     ) {
         guard let source = CGEventSource(stateID: .hidSystemState) else {
@@ -111,7 +112,7 @@ final class TextReplacer {
                 return
             }
 
-            let (converted, targetLayout) = LayoutMapper.convert(copied, variant: variant)
+            let (converted, targetLayout) = converter(copied)
             pb.clearContents()
             pb.setString(converted, forType: .string)
 

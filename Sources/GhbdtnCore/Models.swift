@@ -79,7 +79,6 @@ public struct GhbdtnSettings: Codable, Equatable, Sendable {
         "com.mitchellh.ghostty",
         "com.microsoft.VSCode",
         "com.todesktop.230313mzl4w4u92", // Cursor
-        "com.google.antigravity",
         "com.apple.dt.Xcode"
     ]
 

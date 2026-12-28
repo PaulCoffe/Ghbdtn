@@ -24,7 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setupMenuBar() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            button.title = "Gh"
+            button.image = StatusIcon.makeMenuBarIcon(isActive: false)
+            button.imagePosition = .imageOnly
             button.toolTip = "Ghbdtn: переключатель раскладки"
         }
 
@@ -79,7 +80,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusMenuItem.title = "Статус: \(activeText)"
         autoSwitchMenuItem.state = state.settings.autoSwitchEnabled ? .on : .off
         if let button = statusItem.button {
-            button.title = state.isTapActive ? "Gh" : "Gh!"
+            button.image = StatusIcon.makeMenuBarIcon(isActive: state.isTapActive)
+            button.title = ""
         }
     }
 

@@ -92,28 +92,37 @@ public final class LanguageDetector: Sendable {
             return .none
         }
 
-        let convertedLower = converted.lowercased()
-        if exceptions.contains(convertedLower) {
+        let (origLead, origCore, origTrail) = splitPunctuation(trimmed)
+        let (_, convCore, _) = splitPunctuation(converted)
+        let origCoreLower = origCore.lowercased()
+        let convCoreLower = convCore.lowercased()
+
+        if exceptions.contains(convCoreLower) || exceptions.contains(origCoreLower) {
             return .none
         }
 
-        // 1. Dictionary fast-path
-        switch sourceLayout {
-        case .english:
-            if Self.commonEnglishWords.contains(lower) {
-                return .none
-            }
-            if Self.commonRussianWords.contains(convertedLower) {
-                return .switchTo(target: targetLayout, converted: converted)
-            }
-        case .russian:
-            if Self.commonRussianWords.contains(lower) {
-                return .none
-            }
-            if Self.commonEnglishWords.contains(convertedLower) {
-                return .switchTo(target: targetLayout, converted: converted)
+        // 1. Dictionary fast-path (ignoring surrounding punctuation)
+        if origCoreLower.count >= 2 {
+            switch sourceLayout {
+            case .english:
+                if Self.commonEnglishWords.contains(origCoreLower) {
+                    return .none
+                }
+                if Self.commonRussianWords.contains(convCoreLower) {
+                    return .switchTo(target: targetLayout, converted: converted)
+                }
+            case .russian:
+                if Self.commonRussianWords.contains(origCoreLower) {
+                    return .none
+                }
+                if Self.commonEnglishWords.contains(convCoreLower) {
+                    return .switchTo(target: targetLayout, converted: converted)
+                }
             }
         }
+
+        // If core word is valid in its source language and only punctuation was attached, don't switch
+        _ = (origLead, origTrail)
 
         // 2. Structural & bigram heuristics
         let shouldSwitch = scoreShouldSwitch(
@@ -123,6 +132,120 @@ public final class LanguageDetector: Sendable {
         )
 
         return shouldSwitch ? .switchTo(target: targetLayout, converted: converted) : .none
+    }
+
+    /// Smartly converts a multi-word sentence/selection, keeping valid words in their original language
+    /// and converting only mistyped words (plus 1-letter connectors like "b" -> "и" in Russian context).
+    public func smartConvertPhrase(
+        _ text: String,
+        variant: RussianLayoutVariant = .russianWin,
+        exceptions: Set<String> = []
+    ) -> (converted: String, targetLayout: KeyboardLayoutType) {
+        let segments = tokenizePreservingWhitespace(text)
+        let wordIndices = segments.indices.filter { !segments[$0].isWhitespace }
+
+        // Single-word manual trigger: flip directly
+        if wordIndices.count <= 1 {
+            return LayoutMapper.convert(text, variant: variant)
+        }
+
+        var convertedSegments = segments.map { $0.text }
+        var switchedTargets: [Int: KeyboardLayoutType] = [:]
+
+        // Pass 1: evaluate each token independently
+        for idx in wordIndices {
+            let token = segments[idx].text
+            if case let .switchTo(target, converted) = evaluate(
+                word: token,
+                currentLayout: nil,
+                variant: variant,
+                exceptions: exceptions
+            ) {
+                convertedSegments[idx] = converted
+                switchedTargets[idx] = target
+            }
+        }
+
+        // Determine dominant target layout among switched tokens
+        let ruSwitches = switchedTargets.values.filter { $0 == .russian }.count
+        let enSwitches = switchedTargets.values.filter { $0 == .english }.count
+        let dominantTarget: KeyboardLayoutType? = ruSwitches > enSwitches ? .russian : (enSwitches > ruSwitches ? .english : nil)
+
+        // Pass 2: resolve 1-letter tokens (e.g. "b" -> "и") using neighbor context
+        if let dominant = dominantTarget {
+            for pos in 0..<wordIndices.count {
+                let idx = wordIndices[pos]
+                if switchedTargets[idx] != nil { continue }
+                let token = segments[idx].text
+                guard token.count == 1, let ch = token.first, ch.isLetter else { continue }
+
+                let prevIsTarget = pos > 0 && isTokenInLayout(convertedSegments[wordIndices[pos - 1]], layout: dominant)
+                let nextIsTarget = pos + 1 < wordIndices.count && isTokenInLayout(convertedSegments[wordIndices[pos + 1]], layout: dominant)
+
+                if prevIsTarget || nextIsTarget {
+                    let tokenLayout = LayoutMapper.detectLikelySourceLayout(token)
+                    if tokenLayout != dominant {
+                        let (conv, _) = LayoutMapper.convert(token, from: tokenLayout, variant: variant)
+                        convertedSegments[idx] = conv
+                        switchedTargets[idx] = dominant
+                    }
+                }
+            }
+        }
+
+        // If nothing switched in Pass 1/2, fall back to direct conversion
+        if switchedTargets.isEmpty {
+            return LayoutMapper.convert(text, variant: variant)
+        }
+
+        let result = convertedSegments.joined()
+        let finalTarget = dominantTarget ?? LayoutMapper.detectLikelySourceLayout(result)
+        return (result, finalTarget)
+    }
+
+    private func splitPunctuation(_ token: String) -> (String, String, String) {
+        let punct = CharacterSet.punctuationCharacters.union(.symbols)
+        var scalars = Array(token.unicodeScalars)
+        var lead = ""
+        var trail = ""
+        while let first = scalars.first, punct.contains(first) {
+            lead.append(Character(first))
+            scalars.removeFirst()
+        }
+        while let last = scalars.last, punct.contains(last) {
+            trail.insert(Character(last), at: trail.startIndex)
+            scalars.removeLast()
+        }
+        let core = String(String.UnicodeScalarView(scalars))
+        return (lead, core, trail)
+    }
+
+    private func tokenizePreservingWhitespace(_ text: String) -> [(text: String, isWhitespace: Bool)] {
+        var result: [(String, Bool)] = []
+        var current = ""
+        var currentIsWS: Bool?
+
+        for ch in text {
+            let isWS = ch.isWhitespace
+            if let curWS = currentIsWS, curWS != isWS {
+                result.append((current, curWS))
+                current = String(ch)
+                currentIsWS = isWS
+            } else {
+                current.append(ch)
+                currentIsWS = isWS
+            }
+        }
+        if !current.isEmpty, let curWS = currentIsWS {
+            result.append((current, curWS))
+        }
+        return result
+    }
+
+    private func isTokenInLayout(_ token: String, layout: KeyboardLayoutType) -> Bool {
+        let hasCyrillic = token.unicodeScalars.contains { ($0.value >= 0x0410 && $0.value <= 0x044F) || $0.value == 0x0401 || $0.value == 0x0451 }
+        let hasLatin = token.unicodeScalars.contains { ($0.value >= 0x41 && $0.value <= 0x5A) || ($0.value >= 0x61 && $0.value <= 0x7A) }
+        return layout == .russian ? (hasCyrillic && !hasLatin) : (hasLatin && !hasCyrillic)
     }
 
     private func isProtectedToken(_ token: String) -> Bool {

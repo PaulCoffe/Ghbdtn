@@ -56,6 +56,15 @@ do {
     check(d.evaluate(word: "a") == .none, "single char protected")
     check(d.evaluate(word: "я") == .none, "single cyrillic char protected")
     check(d.evaluate(word: "ghbdtn", currentLayout: .english, exceptions: ["ghbdtn"]) == .none, "exception protected")
+
+    // Smart mixed-language sentence conversion (user's exact test case)
+    let mixedInput = "В тексте hello j,jpyfxftn ghbdtn? b 'nj ljk;yj hf,jnfnm yfnbdyj"
+    let (mixedOut, mixedTarget) = d.smartConvertPhrase(mixedInput)
+    check(
+        mixedOut == "В тексте hello обозначает привет, и это должно работать нативно",
+        "Mixed sentence smart conversion (got: \(mixedOut))"
+    )
+    check(mixedTarget == .russian, "Mixed sentence target == .russian")
 }
 
 // 4. HotkeyTapTracker 1x / 2x / 3x + combo filter

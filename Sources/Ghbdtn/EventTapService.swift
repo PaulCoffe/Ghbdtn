@@ -22,6 +22,7 @@ final class EventTapService {
     private var runLoopSource: CFRunLoopSource?
 
     private var currentWordBuffer = ""
+    private var recentLineBuffer = ""
     private var lastCommittedWord = ""
     private var lastCommittedTrailing = ""
     private var lastAutoSwitch: LastAutoSwitch?
@@ -142,6 +143,7 @@ final class EventTapService {
 
     private func clearBuffers() {
         currentWordBuffer = ""
+        recentLineBuffer = ""
         lastCommittedWord = ""
         lastCommittedTrailing = ""
     }
@@ -233,10 +235,13 @@ final class EventTapService {
             return Unmanaged.passUnretained(event)
         }
 
-        // Backspace updates buffer
+        // Backspace updates buffers
         if keyCode == CGKeyCode(kVK_Delete) {
             if !currentWordBuffer.isEmpty {
                 currentWordBuffer.removeLast()
+            }
+            if !recentLineBuffer.isEmpty {
+                recentLineBuffer.removeLast()
             }
             return Unmanaged.passUnretained(event)
         }
@@ -255,6 +260,7 @@ final class EventTapService {
 
         // Word boundary: Space, Enter, Tab
         if boundaryKeyCodes.contains(keyCode) {
+            let isReturn = keyCode == CGKeyCode(kVK_Return) || keyCode == CGKeyCode(kVK_ANSI_KeypadEnter)
             let trailing = keyCode == CGKeyCode(kVK_Space) ? " " : (keyCode == CGKeyCode(kVK_Tab) ? "\t" : "\n")
             if !currentWordBuffer.isEmpty {
                 let word = currentWordBuffer
@@ -262,16 +268,30 @@ final class EventTapService {
                 lastCommittedWord = word
                 lastCommittedTrailing = trailing
 
+                if !isReturn {
+                    recentLineBuffer.append(trailing)
+                    if recentLineBuffer.count > 250 {
+                        recentLineBuffer.removeFirst(recentLineBuffer.count - 250)
+                    }
+                }
+
                 if settings.autoSwitchEnabled && !isFrontmostAppExcluded() {
-                    if let decision = evaluateAndApplyAutoSwitch(word: word, trailing: trailing) {
-                        if decision {
-                            return nil // Swallow original space/enter since replacer re-posts it
+                    if let decision = evaluateAndApplyAutoSwitch(word: word, trailing: trailing), decision {
+                        if isReturn {
+                            recentLineBuffer = ""
                         }
+                        return nil // Swallow original space/enter since replacer re-posts it
                     }
                 }
             } else {
                 lastCommittedWord = ""
                 lastCommittedTrailing = ""
+                if !isReturn {
+                    recentLineBuffer.append(trailing)
+                }
+            }
+            if isReturn {
+                recentLineBuffer = ""
             }
             return Unmanaged.passUnretained(event)
         }
@@ -280,6 +300,10 @@ final class EventTapService {
             currentWordBuffer.append(typedString)
             if currentWordBuffer.count > 64 {
                 currentWordBuffer.removeFirst(currentWordBuffer.count - 64)
+            }
+            recentLineBuffer.append(typedString)
+            if recentLineBuffer.count > 250 {
+                recentLineBuffer.removeFirst(recentLineBuffer.count - 250)
             }
         }
 
@@ -318,10 +342,10 @@ final class EventTapService {
 
     private func evaluateAndApplyAutoSwitch(word: String, trailing: String) -> Bool? {
         let settings = rulesStore.data.settings
-        let currentLayout = InputSourceManager.shared.currentLayoutType()
+        let detectedSource = LayoutMapper.detectLikelySourceLayout(word)
         let decision = detector.evaluate(
             word: word,
-            currentLayout: currentLayout,
+            currentLayout: detectedSource,
             variant: settings.russianVariant,
             exceptions: rulesStore.allExceptionsSet()
         )
@@ -334,11 +358,17 @@ final class EventTapService {
             originalWord: word,
             convertedWord: converted,
             trailingChar: trailing,
-            originalLayout: currentLayout,
+            originalLayout: detectedSource,
             timestamp: Date()
         )
         lastCommittedWord = converted
         lastCommittedTrailing = trailing
+
+        let oldTail = word + trailing
+        if recentLineBuffer.hasSuffix(oldTail) {
+            recentLineBuffer.removeLast(oldTail.count)
+            recentLineBuffer.append(converted + trailing)
+        }
 
         replacer.replaceWord(
             deleteCount: word.count,
@@ -354,6 +384,7 @@ final class EventTapService {
 
     func triggerManualHotkey() {
         let settings = rulesStore.data.settings
+        let exceptions = rulesStore.allExceptionsSet()
 
         // 1. Check 3-second undo window after auto-switch
         if let last = lastAutoSwitch,
@@ -375,9 +406,13 @@ final class EventTapService {
             return
         }
 
-        // 2. Check if text is selected via Accessibility
+        // 2. Check if text is selected via Accessibility -> smart phrase conversion
         if let selected = replacer.selectedTextViaAccessibility() {
-            let (converted, target) = LayoutMapper.convert(selected, variant: settings.russianVariant)
+            let (converted, target) = detector.smartConvertPhrase(
+                selected,
+                variant: settings.russianVariant,
+                exceptions: exceptions
+            )
             replacer.replaceSelection(
                 convertedText: converted,
                 targetLayout: target,
@@ -388,7 +423,31 @@ final class EventTapService {
             return
         }
 
-        // 3. Convert currently typed word in buffer
+        // 3. Smart-convert entire recentLineBuffer if it has multiple words (e.g. mixed RU/EN sentence)
+        if !recentLineBuffer.isEmpty {
+            let line = recentLineBuffer
+            let (converted, target) = detector.smartConvertPhrase(
+                line,
+                variant: settings.russianVariant,
+                exceptions: exceptions
+            )
+            if converted != line {
+                recentLineBuffer = converted
+                currentWordBuffer = ""
+                lastCommittedWord = ""
+                replacer.replaceWord(
+                    deleteCount: line.count,
+                    with: converted,
+                    trailingUnicode: nil,
+                    targetLayout: target,
+                    russianVariant: settings.russianVariant,
+                    useClipboardFallback: settings.safeClipboardFallback
+                )
+                return
+            }
+        }
+
+        // 4. Fallback: convert currently typed word in buffer
         if !currentWordBuffer.isEmpty {
             let word = currentWordBuffer
             let (converted, target) = LayoutMapper.convert(word, variant: settings.russianVariant)
@@ -404,7 +463,7 @@ final class EventTapService {
             return
         }
 
-        // 4. Convert last committed word (after space/enter)
+        // 5. Fallback: convert last committed word (after space/enter)
         if !lastCommittedWord.isEmpty {
             let word = lastCommittedWord
             let trailing = lastCommittedTrailing
@@ -421,9 +480,11 @@ final class EventTapService {
             return
         }
 
-        // 5. Fallback for Electron/non-AX apps if clipboard fallback is enabled
+        // 6. Fallback for Electron/non-AX apps if clipboard fallback is enabled
         if settings.safeClipboardFallback {
-            replacer.copyConvertPasteSelection(variant: settings.russianVariant) { _ in }
+            replacer.copyConvertPasteSelection(variant: settings.russianVariant) { [self] text in
+                self.detector.smartConvertPhrase(text, variant: settings.russianVariant, exceptions: exceptions)
+            } completion: { _ in }
         }
     }
 
