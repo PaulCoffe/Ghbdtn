@@ -26,7 +26,8 @@ public final class LanguageDetector: Sendable {
         "https", "localhost", "admin", "root", "off", "on", "ok", "yes", "no", "hi", "hey", "bye", "thanks",
         "please", "sorry", "maybe", "never", "always", "about", "after", "again", "before", "between",
         "could", "should", "would", "there", "their", "these", "those", "where", "which", "while", "write",
-        "build", "start", "check", "clean", "clear", "close", "copy", "paste", "delete", "print", "reset"
+        "build", "start", "check", "clean", "clear", "close", "copy", "paste", "delete", "print", "reset",
+        "drive", "page", "max", "surf", "num"
     ]
 
     // Common Russian words (never switch away from RU, strong signal when typed in EN)
@@ -43,7 +44,8 @@ public final class LanguageDetector: Sendable {
         "задача", "список", "номер", "деньги", "рублей", "цена", "вопрос", "ответ", "письмо", "чат", "бот",
         "все", "всё", "еще", "ещё", "уже", "тоже", "даже", "только", "лишь", "один", "два", "три", "раз",
         "не", "на", "по", "за", "от", "до", "из", "ко", "то", "же", "бы", "ли", "ни", "ну",
-        "он", "их", "им", "ее",
+        "он", "их", "им", "ее", "меня", "тебя", "себя", "делай", "готово",
+        "впн", "млн", "смс", "тг", "рф", "гпх",
         "выше", "ниже", "будто", "специально", "работает", "проверка", "работы", "вроде", "просто",
         "туда", "сюда", "нам", "нас", "вам", "вас", "бета",
         "тест", "пример", "кнопка", "окно", "экран", "клавиша", "раскладка", "язык", "буфер", "обмена",
@@ -59,14 +61,14 @@ public final class LanguageDetector: Sendable {
         "zb", "qf", "qb", "wf", "wb", "pf", "pb", "kf", "kb", "jf", "jb", "hf", "hb", "gf", "gb", "df",
         "sf", "cf", "tf", "yf", "uf", "rf", "nf", "mf", "gt", "wb", "fk", "km", "cg", "tw", "bf", "yt",
         "jn", "lj", "bp", "rj", "xt", "ds", "jg", "iy", "tk", "kt", "yy", "ju",
-        "xb", "jh", "hv", "fq", "qk", "jv", "fv", "bq", "jy"
+        "xb", "jh", "hv", "fq", "qk", "jv", "fv", "bq", "jy", "yz"
     ]
 
     // Sequences that are genuinely impossible in Russian (typed when writing English on ЙЦУКЕН)
     private static let ruImpossibleBigrams: Set<String> = [
         "йц", "йф", "йы", "йч", "йж", "йя", "йю", "цй", "цщ", "кй", "гй", "шй",
         "щк", "щт", "щз", "щп", "щм", "щс", "щн", "щд",
-        "фь", "фы", "ьь", "ъъ", "ьъ", "ъь", "ыь",
+        "фь", "ьь", "ъъ", "ьъ", "ъь", "ыь",
         "яь", "юь", "эь", "еь", "иь", "оь", "уь", "аь",
         "чй", "жй", "эъ", "эы", "эя", "эю", "эё",
         "ъа", "ъо", "ъу", "ъы", "ъэ", "ъи", "гф", "пш", "тз", "ьк"
@@ -82,6 +84,7 @@ public final class LanguageDetector: Sendable {
     ) -> SwitchDecision {
         let trimmed = word.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 2 else { return .none }
+        guard trimmed.contains(where: { $0.isLetter }) else { return .none }
 
         let lower = trimmed.lowercased()
         if exceptions.contains(lower) {
@@ -356,9 +359,18 @@ public final class LanguageDetector: Sendable {
             // English typed on ЙЦУКЕН
             guard let first = origLower.first else { return false }
 
+            // Never auto-switch Russian to English if converted result has QWERTY punctuation glued to letters (e.g. "ug[", "sdj;e")
+            let badEnPunct: Set<Character> = ["[", "]", ";", "'"]
+            if convLower.contains(where: { badEnPunct.contains($0) }) {
+                return false
+            }
+
+            let convHasCoreEnVowel = hasVowel(convLower, vowels: ["a", "e", "i", "o", "u"])
+            let convHasEnVowel = hasVowel(convLower, vowels: Self.englishVowels)
+
             // Impossible Russian starting characters
             if first == "ь" || first == "ъ" || first == "ы" {
-                if hasVowel(convLower, vowels: Self.englishVowels) || origLower.count >= 2 {
+                if convHasCoreEnVowel || (first != "ы" && convHasEnVowel) {
                     return true
                 }
             }
@@ -366,20 +378,20 @@ public final class LanguageDetector: Sendable {
             // Word starts with й followed by consonant (e.g. "йгшсл" -> "quick")
             if first == "й" && origLower.count >= 2 {
                 let second = origLower[origLower.index(after: origLower.startIndex)]
-                if !Self.russianVowels.contains(second) {
+                if !Self.russianVowels.contains(second) && convHasCoreEnVowel {
                     return true
                 }
             }
 
             let origHasRuVowel = hasVowel(origLower, vowels: Self.russianVowels)
-            let convHasEnVowel = hasVowel(convLower, vowels: Self.englishVowels)
 
-            if origLower.count >= 3 && !origHasRuVowel && convHasEnVowel {
+            // Require core English vowel (a,e,i,o,u) so Russian consonant abbreviations like "впн" -> "dgy", "млн" -> "vky" don't switch
+            if origLower.count >= 3 && !origHasRuVowel && convHasCoreEnVowel {
                 return true
             }
 
             let badRuBigrams = countBigrams(in: origLower, from: Self.ruImpossibleBigrams)
-            if badRuBigrams >= 1 && convHasEnVowel && origLower.count >= 3 {
+            if badRuBigrams >= 1 && convHasCoreEnVowel && origLower.count >= 3 {
                 return true
             }
 

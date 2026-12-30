@@ -83,9 +83,13 @@ do {
     check(d.evaluate(word: "eukfvb", currentLayout: .english) == .switchTo(target: .russian, converted: "углами"), "eukfvb -> углами")
     check(d.evaluate(word: "jy", currentLayout: .english) == .switchTo(target: .russian, converted: "он"), "jy -> он")
 
-    for validRu in ["связано", "данные", "внимательно", "кнопки", "форм", "отдельным", "потаенными", "побудь", "тестировщиком", "общался", "нормально", "корректных"] {
+    for validRu in ["связано", "данные", "внимательно", "кнопки", "форм", "отдельным", "потаенными", "побудь", "тестировщиком", "общался", "нормально", "корректных", "тарифы,", "впн", "гпх", "млн", "ывожу"] {
         check(d.evaluate(word: validRu, currentLayout: .russian) == .none, "Valid Russian '\(validRu)' must NOT switch")
     }
+    check(d.evaluate(word: "...") == .none, "Pure punctuation '...' must NOT switch")
+    check(d.evaluate(word: "vtyz", currentLayout: .english) == .switchTo(target: .russian, converted: "меня"), "vtyz -> меня")
+    check(d.evaluate(word: "вкшму", currentLayout: .russian) == .switchTo(target: .english, converted: "drive"), "вкшму -> drive")
+    check(d.evaluate(word: "зфпу", currentLayout: .russian) == .switchTo(target: .english, converted: "page"), "зфпу -> page")
 
     // Valid mixed sentence must NOT flip back to gibberish when Option is pressed
     let validMixed = "проверка работы hello как дела вроде работает perfect"
